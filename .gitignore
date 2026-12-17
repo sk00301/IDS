@@ -1,0 +1,29 @@
+# Data is downloaded, not committed. See data/README.md
+data/*
+!data/README.md
+
+# Training output
+runs/
+notebooks/*.h5
+notebooks/*.keras
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Web and tools
+node_modules/
+.vercel/
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

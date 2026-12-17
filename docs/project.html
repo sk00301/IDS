@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How the intrusion detector was built</title>
+<meta name="claude:search" content="Animated, scroll-driven explanation of a machine-learning intrusion detection project on CICIDS2017: merging, cleaning, de-duplicating, balancing with SMOTE, standardising, training, inference and evaluation. Readers scroll a field of dots through the data pipeline, create synthetic flows, replay training and watch a flow pass through the neural network. Neutral page with dark panels, interactive case study.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="From 2.8 million raw network flows to a neural network that runs in your browser, step by step.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/project.css">
+</head>
+<body>
+<header class="hero top">
+  <nav aria-label="Page">
+    <a class="name" href="index.html">IDS</a>
+    <a href="index.html">Live demo</a>
+    <a href="#data">Data</a>
+    <a href="#training">Training</a>
+    <a href="#inside">Inside the network</a>
+    <a href="#results">Results</a>
+    <a href="https://github.com/sk00301/IDS">Code on GitHub</a>
+  </nav>
+  <div class="intro">
+    <h1>How 2.8 million network flows became a detector</h1>
+    <p>An intrusion detection system watches network traffic and raises an alarm when a connection looks like an attack. This project trains and compares eight kinds of model at that job, using labelled traffic from CICIDS2017. Scroll to follow the data.</p>
+  </div>
+</header>
+
+<main>
+  <section class="scrolly" id="data" aria-label="Preparing the data">
+    <div class="stage"><canvas id="dots" role="img" aria-label="Dots representing network flows, rearranged at each step"></canvas></div>
+    <div class="steps-col">
+      <article data-scene="0"><h2>Eight recordings, five days</h2>
+        <p>The dataset comes as eight CSV files, recorded over a working week in a lab network while attacks were launched at planned times. A row is one flow: every packet between two machines in one conversation, summed up in 78 measurements and a label.</p>
+        <p>Here, one dot is 2,000 flows.</p></article>
+      <article data-scene="1"><h2>Merge them into one table</h2>
+        <p>The files share the same columns, so they stack into a single table of 2,830,743 rows.</p>
+        <pre>pd.concat(dataframes, ignore_index=True)</pre></article>
+      <article data-scene="2"><h2>Remove incomplete rows</h2>
+        <p>Some flows lasted zero time, which makes rates such as bytes per second infinite. Blanks already in the files are filled from the row above. Infinite values then become blanks, and any row with one is removed. That’s 2,867 rows, barely more than one dot.</p>
+        <pre>df.replace([np.inf, -np.inf], np.nan)
+df.dropna()</pre></article>
+      <article data-scene="3"><h2>Remove duplicates</h2>
+        <p>307,078 rows are exact copies of another row. Left in, the same flow could land in both the training and test sets, and the test would reward memory.</p>
+        <pre>combined_df.drop_duplicates()</pre></article>
+      <article data-scene="4"><h2>Check for outliers</h2>
+        <p>A row would be dropped if at least half its measurements sat more than three standard deviations from average. None did, so all 2,520,798 rows stay. Extreme values are often the attacks, so a strict filter here would do harm.</p>
+        <pre>(z_score > 3).sum(axis=1) &lt; len(cols) / 2</pre></article>
+      <article data-scene="5"><h2>Look at the labels</h2>
+        <p>Sorting by label shows the main problem. 83% of flows are benign. Five of the fourteen attack types are so rare that they don’t fill a single dot. Heartbleed has 11 flows.</p>
+        <p>A model that always answers “benign” would score 83% and catch nothing.</p></article>
+      <article data-scene="6"><h2>Build a balanced set</h2>
+        <p>The final networks train on a smaller set: 5,000 flows from each of eight classes and 3,219 in a ninth called “Other Attacks”. The scale changes here, so one dot is now 100 flows.</p>
+        <p class="aside">This step happened outside the notebooks. The counts are worked out from the test split they report. 3,219 is also exactly how many SSH-Patator flows the cleaned data holds, and the network puts those flows in “Other Attacks”.</p></article>
+      <article data-scene="7"><h2>Hold back a test set</h2>
+        <p>30% of each class is set aside and never used for training. Splitting class by class keeps the proportions equal on both sides.</p>
+        <pre>train_test_split(X, y, test_size=0.3, stratify=y)</pre></article>
+      <article data-scene="8"><h2>Top up the smallest class</h2>
+        <p>“Other Attacks” has 2,253 training flows where the rest have 3,500. SMOTE invents the missing 1,247, shown as outlines. Only the training side gets them, so every test flow is real.</p>
+        <pre>smote = SMOTE(random_state=42)
+smote.fit_resample(X_train, y_train)</pre></article>
+    </div>
+  </section>
+
+  <section id="smote">
+    <div class="lead">
+      <h2>Invent a flow yourself</h2>
+      <p>SMOTE picks a real flow, picks one of its five nearest neighbours, and places a new flow somewhere on the line between them. Try it on real flows, flattened here from 65 dimensions to two.</p>
+      <label class="pick">Traffic type <select id="smote-class"></select></label>
+      <div class="buttons"><button id="smote-one" type="button" class="main">Add one</button><button id="smote-many" type="button">Add 50</button><button id="smote-clear" type="button">Clear</button></div>
+      <p id="smote-said" role="status"></p>
+    </div>
+    <canvas class="panel" id="smote-plot" role="img" aria-label="Real and synthetic flows on two axes"></canvas>
+  </section>
+
+  <section id="scaling" class="tint">
+    <div class="lead">
+      <h2>Put every measurement on the same scale</h2>
+      <p>Durations run to 120 million microseconds, while packet counts are often below ten. On one axis, duration drowns out the rest, and a network would struggle the same way.</p>
+      <p>Standardising subtracts each measurement’s average and divides by its spread. A value of 2 then means “two spreads above average”, whatever the unit.</p>
+      <div class="buttons"><button id="scale-go" type="button" class="main">Standardise</button></div>
+    </div>
+    <canvas class="panel" id="scale-plot" role="img" aria-label="Four measurements before and after standardising"></canvas>
+  </section>
+
+  <section id="columns" class="wide">
+    <div class="lead">
+      <h2>Keep 65 of the 78 measurements</h2>
+      <p>Thirteen columns are left out of the final networks. Ten of them hold nothing but zeros in the sample behind this demo, so they can’t help tell flows apart.</p>
+      <div class="buttons"><button id="cols-go" type="button" class="main">Drop 13 columns</button></div>
+    </div>
+    <div id="cols"></div>
+  </section>
+
+  <section id="training" class="tint">
+    <div class="lead">
+      <h2>Train for 30 rounds</h2>
+      <p>Each round, or epoch, shows the network all 31,500 training flows in batches of 64. It guesses, measures how wrong it was, and adjusts its weights slightly. This replays the real training log.</p>
+      <div class="seg" role="group" aria-label="Network">
+        <button type="button" data-hist="fnn" aria-pressed="true">Feedforward</button><button type="button" data-hist="lstm" aria-pressed="false">LSTM</button>
+      </div>
+      <p>Test error stays close to training error throughout, so the network isn’t just memorising its training flows.</p>
+    </div>
+    <div class="right">
+      <div class="epoch"><strong id="epoch-n"></strong><p id="epoch-said"></p></div>
+      <svg id="loss" role="img" aria-label="Error on training and test flows at each epoch"></svg>
+      <div class="scrub"><button id="train-play" type="button" class="main">Replay</button><input id="epoch" type="range" min="1" max="30" value="30" aria-label="Epoch"></div>
+    </div>
+  </section>
+
+  <section id="inside" class="wide">
+    <div class="lead">
+      <h2>Watch one flow pass through</h2>
+      <p>The feedforward network has three hidden layers of 1,024, 512 and 256 neurons. Each square is one neuron, and brighter means more active. The lines are the strongest links that fired for this flow. It’s your browser running the real weights.</p>
+      <div class="buttons" id="inside-pick" role="group" aria-label="Type of flow to send"></div>
+      <p id="inside-said" role="status"></p>
+    </div>
+    <canvas id="net" role="img" aria-label="Neuron activations in each layer"></canvas>
+  </section>
+
+  <section id="results">
+    <div class="lead">
+      <h2>Mark its answers</h2>
+      <p>Each row is what the traffic really was, and each column is what the network called it. These 993 flows include the six attack types the network never learned.</p>
+      <p>The fair score is the notebook’s: 99.05% on 12,966 flows kept out of training. This sample comes from the same public dataset, so the network may have trained on some of it.</p>
+      <div class="seg" role="group" aria-label="Network">
+        <button type="button" data-cm="fnn" aria-pressed="true">Feedforward</button><button type="button" data-cm="lstm" aria-pressed="false">LSTM</button>
+      </div>
+      <p id="cm-said" role="status">Choose a square to read it.</p>
+      <div class="buttons"><button id="cm-again" type="button">Run it again</button></div>
+    </div>
+    <div id="cm"></div>
+  </section>
+
+  <section id="tried" class="tint">
+    <div class="lead">
+      <h2>What was tried on the way</h2>
+      <p>The notebooks record several sizes of each network. Bigger helped, up to a point. The largest feedforward network was still at 97.2% after 49 epochs on the full data, when its run was stopped.</p>
+      <p>Balanced scores look higher partly because that test set is easier: it leaves out most of the rare attacks.</p>
+    </div>
+    <div id="runs"></div>
+  </section>
+
+  <section id="shipping" class="wide">
+    <div class="lead"><h2>Getting it into a browser</h2></div>
+    <div class="notes">
+      <div><h3>Weights without a server</h3><p>The trained Keras files are converted to 16-bit numbers, and a small JavaScript file does the arithmetic. It picks the same class as the original weights on all 993 flows in this demo.</p></div>
+      <div><h3>A scaler rebuilt from scratch</h3><p>The notebooks never saved the fitted scaler, and without it the networks can’t read raw flows. It’s rebuilt from labelled flows in one public sample, then checked on flows from another. Benign recall comes to 96%, matching the notebook.</p></div>
+      <div><h3>Where it falls short</h3><p>It knows only the attacks it trained on, it leans on port numbers, and its traffic is from a 2017 lab. It also needs flows already measured by CICFlowMeter, so it can’t listen to a network directly.</p></div>
+      <div><h3>What would improve it</h3><p>Train without the port column. Put bots and web attacks into the balanced set. Test on days the model never saw, not random rows from the same days. Save the scaler next to the model.</p></div>
+    </div>
+  </section>
+
+  <a class="onward" href="index.html"><strong>Try the live demo</strong><span>Replay real traffic, play against the network, and see how few changes it takes to get an attack past it.</span></a>
+</main>
+
+<footer>
+  <p><a href="https://github.com/sk00301/IDS">github.com/sk00301/IDS</a></p>
+  <p>Traffic data: CICIDS2017, created by Sharafaldin, Habibi Lashkari and Ghorbani (ICISSP 2018). <a href="https://www.unb.ca/cic/datasets/ids-2017.html">Dataset page at UNB</a></p>
+</footer>
+<script type="module" src="js/project.js"></script>
+</body>
+</html>

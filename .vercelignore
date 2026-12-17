@@ -1,0 +1,10 @@
+# Vercel serves only docs/, so skip uploading everything else
+/.github
+/data
+/models
+/notebooks
+/scripts
+/src
+/tests
+/package.json
+/pyproject.toml

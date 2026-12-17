@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "intrusion-detection"
+description = "Neural network intrusion detection on CICIDS2017 network flows"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = [
+  "h5py>=3.10",
+  "imbalanced-learn>=0.12",
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "scikit-learn>=1.4",
+  "tensorflow>=2.18",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+notebooks = ["jupyterlab>=4", "matplotlib>=3.8", "seaborn>=0.13", "torch>=2.2"]
+
+[project.scripts]
+ids-train = "intrusion_detection.train:main"
+ids-predict = "intrusion_detection.predict:main"
+
+[project.urls]
+Repository = "https://github.com/sk00301/IDS"
+
+[tool.setuptools.dynamic]
+version = { attr = "intrusion_detection.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

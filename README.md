@@ -1,125 +1,128 @@
-# 🛡️ Intrusion Detection System (IDS)
+# Network intrusion detection on CICIDS2017
 
-A machine learning-based **Network Intrusion Detection System** that evaluates and compares multiple deep learning and classical ML models for detecting malicious network activity.
+[![CI](https://github.com/sk00301/IDS/actions/workflows/ci.yml/badge.svg)](https://github.com/sk00301/IDS/actions/workflows/ci.yml)
 
----
+Machine learning models that classify network traffic as benign or as a specific kind of attack. The project compares eight models on 2.5 million labelled flows, and includes a web demo that runs the trained neural networks in the browser, with no server.
 
-## 📌 Overview
+![The web demo classifying network flows, with each flow drawn as a strip of 65 coloured cells](.github/images/demo.png)
 
-This project explores the use of various machine learning architectures to classify network traffic as normal or malicious. It covers the full pipeline from data preprocessing and balancing to model training, evaluation, and comparison.
+<!-- After deploying, add your link here: **[Try the live demo](https://your-project.vercel.app)** -->
 
-Dataset used: CICIDS 2017
+## Results
 
-The following models are implemented and benchmarked:
+Scores are from the notebooks. Macro F1 counts every traffic type equally, so it shows how a model copes with rare attacks.
 
-| Model | Notebook |
-|---|---|
-| Feedforward Neural Network (FNN) | `balanced_fnn.ipynb` |
-| Long Short-Term Memory (LSTM) | `balanced_lstm.ipynb` |
-| Convolutional Neural Network (CNN) | `new_cnn_f.ipynb` |
-| Random Forest with PCA | `pca_rf.ipynb` |
-| Classical ML Classifiers | `classification.ipynb` |
+**Full data:** 15 traffic types, 756,240 test flows
 
----
+| Model | Accuracy | Macro F1 |
+|---|---|---|
+| Random forest | 99.86% | 0.86 |
+| Decision tree | 99.81% | 0.85 |
+| 1D CNN | 99.04% | 0.71 |
+| Logistic regression | 97.82% | 0.64 |
+| Feedforward network | 97.48% | 0.66 |
+| LSTM | 97.30% | 0.67 |
+| Gradient boosting | 96.75% | 0.61 |
+| AdaBoost | 85.68% | 0.13 |
 
-## 📁 Repository Structure
+**Balanced data:** nine classes, 12,966 test flows
 
-```
-IDS/
-├── Dataset preprocessing.ipynb       # Data cleaning, encoding, and balancing
-├── classification.ipynb              # Classical ML classifiers (e.g. Decision Tree, SVM)
-├── balanced_fnn.ipynb                # FNN model training on balanced dataset
-├── balanced_fnn_model8x.h5           # Saved FNN model weights
-├── balanced_lstm.ipynb               # LSTM model training on balanced dataset
-├── balanced_lstm_model_opt.h5        # Saved LSTM model weights
-├── new_cnn_f.ipynb                   # CNN model training
-└── pca_rf.ipynb                      # PCA dimensionality reduction + Random Forest
-```
+| Model | Accuracy | Macro F1 | Saved model |
+|---|---|---|---|
+| 1D CNN | 99.22% | 0.99 | not saved |
+| Feedforward network | 99.05% | 0.99 | `models/fnn_balanced.h5` |
+| LSTM | 98.36% | 0.98 | `models/lstm_balanced.h5` |
 
----
+The two tables can't be compared directly. The balanced set leaves out most of the rare attacks, which makes it easier.
 
-## 🔄 Workflow
+## Quick start
 
-```
-Raw Dataset
-    │
-    ▼
-Dataset Preprocessing
-(cleaning, encoding, SMOTE/balancing)
-    │
-    ▼
-Model Training
-(FNN / LSTM / CNN / RF+PCA / Classical ML)
-    │
-    ▼
-Evaluation & Comparison
-(accuracy, precision, recall, F1-score)
-```
-
----
-
-## 🧰 Tech Stack
-
-- **Language:** Python 3
-- **Environment:** Jupyter Notebook
-- **Libraries:**
-  - `pandas`, `numpy` — data handling
-  - `scikit-learn` — classical ML, PCA, metrics
-  - `tensorflow` / `keras` — FNN, LSTM, CNN
-  - `matplotlib`, `seaborn` — visualization
-  - `imbalanced-learn` — dataset balancing (SMOTE)
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone the repository
+You need Python 3.10 or newer, in a version [TensorFlow supports](https://www.tensorflow.org/install/pip).
 
 ```bash
 git clone https://github.com/sk00301/IDS.git
 cd IDS
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e .
 ```
 
-### 2. Install dependencies
+Classify flows with a saved model. The repo includes 993 labelled flows to try:
 
 ```bash
-pip install numpy pandas scikit-learn tensorflow keras imbalanced-learn matplotlib seaborn
+ids-predict docs/assets/flows.csv
+ids-predict my_flows.csv --model models/lstm_balanced.h5 --out predictions.csv
 ```
 
-### 3. Run the notebooks in order
+Train from scratch, once you have [downloaded the dataset](data/README.md). `--model` takes `fnn`, `lstm` or `cnn`.
 
-1. `Dataset preprocessing.ipynb` — preprocess and balance the dataset
-2. Any model notebook (`balanced_fnn.ipynb`, `balanced_lstm.ipynb`, `new_cnn_f.ipynb`, `pca_rf.ipynb`, `classification.ipynb`)
+```bash
+ids-train --data data/raw --model fnn --out runs/fnn
+```
 
-> ⚠️ Run the preprocessing notebook first to generate the cleaned dataset used by the model notebooks.
+This saves the model, its scaler and its test scores together. Loading the full dataset needs plenty of memory, so close other programs first.
 
----
+## Web demo
 
-## 📊 Models & Highlights
+```bash
+npx serve docs
+```
 
-### Feedforward Neural Network (FNN)
-A fully connected neural network trained on the balanced dataset. Saved weights available as `balanced_fnn_model8x.h5`.
+`docs/` is a static site with no build step.
 
-### LSTM
-A recurrent model capturing sequential patterns in network traffic. Optimized weights saved as `balanced_lstm_model_opt.h5`.
+**Deploy on Vercel:** import this repo and click Deploy. [`vercel.json`](vercel.json) sets the output folder, short URLs and security headers, so leave the project settings as they are. Every push to `main` then updates the site.
 
-### CNN
-A convolutional architecture applied to feature vectors of network flows to detect spatial patterns.
+After changing a model, refresh the demo's files with `python scripts/export_web.py`.
 
-### PCA + Random Forest
-Principal Component Analysis is applied for dimensionality reduction before training a Random Forest classifier, improving efficiency and reducing noise.
+## How it works
 
-### Classical ML Classifiers
-Baseline models including Decision Trees, Support Vector Machines, and others for performance comparison.
+1. **Clean.** Merge eight daily files (2,830,743 rows), then remove incomplete rows and 307,078 duplicates. 2,520,798 remain.
+2. **Balance.** Take up to 5,000 flows from each of nine classes.
+3. **Split.** Hold back 30% of every class for testing.
+4. **Oversample and scale.** SMOTE evens out the training classes, and each of the 65 measurements is standardised. Both use training flows only.
+5. **Train.** 30 epochs with Adam.
 
----
+The demo's project page explains each step with animations.
 
-## 📄 License
+## Project structure
 
-This project is open source. Feel free to use and build upon it.
+```
+├── src/intrusion_detection/   Python package: cleaning, training, prediction
+├── notebooks/                 Original experiments with their outputs, in order
+├── models/                    Trained networks, scaler and model card
+├── docs/                      Web demo (static site)
+├── scripts/                   Rebuild the scaler, export models to the demo
+├── tests/                     Python and JavaScript tests
+├── data/                      Dataset goes here (not committed)
+└── vercel.json                Deployment settings for the web demo
+```
 
----
+## Limitations
 
-## 🙋 Author
+- **Attacks it never learned get through.** The saved networks don't recognise bots, web attacks, infiltration or Heartbleed, and label most of them benign.
+- **It relies on port numbers.** Of 211 sample attacks, the feedforward network flags all 211 as recorded, but only 88 when they're moved to port 50000.
+- **The traffic is old.** CICIDS2017 was recorded in a lab in 2017, and random splits put flows from the same attack in both training and test sets. Expect lower scores on a real network.
+- **It isn't a live sensor.** It reads flows already measured by CICFlowMeter.
 
-**[sk00301](https://github.com/sk00301)**
+The [model card](models/README.md) has the details.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest                  # includes a check that the web demo matches Keras
+npm test                # needs Node.js 20 or newer
+ruff check . && ruff format .
+```
+
+GitHub Actions runs the same checks on every push. To open the notebooks, install `".[notebooks]"`.
+
+## Credits
+
+Data: Iman Sharafaldin, Arash Habibi Lashkari and Ali A. Ghorbani, "Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization", ICISSP 2018. [CICIDS2017](https://www.unb.ca/cic/datasets/ids-2017.html), Canadian Institute for Cybersecurity.
+
+The demo's sample flows come from [Eshalkhan7/network-intrusion-detection-ml](https://github.com/Eshalkhan7/network-intrusion-detection-ml), and the scaler is estimated from samples in [mandalidedeepya22/Network-Intrusion-Detection-System-CICIDS2017-](https://github.com/mandalidedeepya22/Network-Intrusion-Detection-System-CICIDS2017-). Both are subsets of CICIDS2017. The typeface is Host Grotesk, under the SIL Open Font License.
+
+## License
+
+The code is under the [MIT License](LICENSE). The dataset has its own terms.

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intrusion detection in the browser</title>
+<meta name="claude:search" content="Interactive demo of a machine-learning network intrusion detection system. Two trained neural networks classify real CICIDS2017 network flows live in the browser; visitors replay traffic, inspect each verdict, play a spot-the-attack game against the network, drag attacks to other ports to evade it, and classify their own CICFlowMeter CSV. Neutral page with dark panels and a scrolling heat-map of traffic. A second page explains the project with animations. Also: IDS, NIDS, portfolio project.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Two neural networks trained on CICIDS2017, classifying real network flows inside your browser.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="hero">
+  <nav aria-label="Page">
+    <a class="name" href="#top">IDS</a>
+    <a href="#duel">Beat the network</a>
+    <a href="#misses">What it misses</a>
+    <a href="#models">Models</a>
+    <a href="project.html">The full project</a>
+    <a href="https://github.com/sk00301/IDS">Code on GitHub</a>
+  </nav>
+
+  <div class="intro" id="top">
+    <h1>This page is running a network intrusion detector</h1>
+    <p>Each row is one real network connection, drawn as the 65 measurements a neural network reads to decide whether it’s an attack. Pick a row to see why, then try to sneak it past.</p>
+  </div>
+
+  <div class="bar">
+    <button id="play" type="button">Pause</button>
+    <div class="seg" role="group" aria-label="Network">
+      <button type="button" data-net="fnn" aria-pressed="true">Feedforward</button>
+      <button type="button" data-net="lstm" aria-pressed="false">LSTM</button>
+    </div>
+    <label class="file">Classify your own CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
+    <p id="status" role="status">Loading the networks</p>
+  </div>
+
+  <div class="console">
+    <section class="traffic" aria-label="Traffic">
+      <div class="axis" id="axis" aria-hidden="true"></div>
+      <div id="rows-wrap"><div id="beam" hidden></div><div id="rows"></div></div>
+      <p class="key"><span>below average</span><i></i><span>far above average</span><span id="probe"></span></p>
+    </section>
+    <section class="inspect" aria-label="Selected connection" id="inspect"></section>
+  </div>
+</header>
+
+<main>
+  <section id="duel">
+    <div class="lead">
+      <h2>Can you spot an attack better than it can?</h2>
+      <p>Ten real connections, half of them attacks. You see a few of the facts a network engineer would check first. The network sees all 65.</p>
+      <div id="score"></div>
+    </div>
+    <div id="duel-card"></div>
+  </section>
+
+  <section id="misses">
+    <div class="lead">
+      <h2>It catches what it trained on, and little else</h2>
+      <p id="misses-text">Checking 993 labelled flows in your browser.</p>
+    </div>
+    <div class="right">
+      <div class="ports">
+        <h3>Move every attack to another port</h3>
+        <p>The line shows the share of attacks it trained on that still get flagged. Drag to aim them somewhere new.</p>
+        <svg id="sweep" role="img" aria-label="Share of attacks flagged at each destination port"></svg>
+        <input id="port" type="range" min="0" max="65535" step="1" value="80" aria-label="Destination port for every attack">
+        <div class="port-foot"><b id="port-now">Attacks on their recorded ports</b><button id="port-reset" type="button" disabled>Restore recorded ports</button></div>
+      </div>
+      <div class="catch" id="catch"></div>
+    </div>
+  </section>
+
+  <section id="models">
+    <div class="lead">
+      <h2>99% accuracy can hide a blind spot</h2>
+      <p>Over 80% of the test traffic is benign, so a model can score well while mislabelling rare attacks. Macro F1 counts all 15 traffic types equally, and it spreads the models far apart. The random forest beats every deep network here.</p>
+      <p>Choose a model to see where it struggles.</p>
+      <p>Results are from the project notebooks, each on 756,240 test flows.</p>
+    </div>
+    <div class="right"><div class="race" id="race"></div><div id="detail"></div></div>
+  </section>
+
+  <a class="onward" href="project.html">
+    <strong>See how it was built</strong>
+    <span>Follow 2.8 million flows through cleaning, balancing and training, then watch one pass through the network.</span>
+  </a>
+</main>
+
+<footer>
+  <p><a href="https://github.com/sk00301/IDS">github.com/sk00301/IDS</a></p>
+  <p>Traffic data: CICIDS2017, created by Sharafaldin, Habibi Lashkari and Ghorbani (ICISSP 2018). <a href="https://www.unb.ca/cic/datasets/ids-2017.html">Dataset page at UNB</a></p>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

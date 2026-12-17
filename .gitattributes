@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.h5 binary
+*.woff2 binary
+*.png binary
+*.ipynb linguist-documentation
+docs/assets/** linguist-generated
